@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Baumsuche · baumnr.de</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap');
+  :root{
+    --paper: #f6f2e9; --leaf: #3c5d43; --leaf-dark: #2a4230;
+    --bark: #8a6a4b; --ink: #23261f; --error: #a8432b;
+    --plate: #e7e2d3; --plate-edge: #b9b19a;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; height:100%; background: var(--paper); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; }
+  body{ display:flex; align-items:center; justify-content:center; padding: 24px; }
+  body::before{
+    content:""; position:fixed; inset:0;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(60,93,67,0.06) 0, transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(138,106,75,0.08) 0, transparent 45%);
+    pointer-events:none;
+  }
+  .card{ position:relative; width:100%; max-width: 420px; text-align:center; }
+  .eyebrow{ font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bark); margin-bottom: 10px; font-weight: 600; }
+  h1{ font-family: 'Fraunces', serif; font-optical-sizing: auto; font-weight: 600; font-size: clamp(28px, 6vw, 36px); line-height: 1.15; margin: 0 0 8px; color: var(--leaf-dark); }
+  .sub{ font-size: 15px; color: #55584c; margin: 0 0 32px; line-height: 1.5; }
+  .plate{ background: var(--plate); border: 1px solid var(--plate-edge); border-radius: 18px; padding: 28px 24px 24px; box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 18px 30px -20px rgba(35,38,31,0.35); }
+  .plate-label{ font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bark); margin-bottom: 14px; font-weight: 600; }
+  .toggle{ display:flex; gap:8px; margin-bottom: 18px; }
+  .toggle input{ position:absolute; opacity:0; pointer-events:none; }
+  .toggle label{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+    padding: 10px 8px; border-radius: 10px; border: 2px solid var(--plate-edge);
+    background: var(--paper); cursor:pointer; transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .toggle label .art{ font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; color: var(--ink); }
+  .toggle label .beschreibung{ font-size: 11px; color: #8a8878; }
+  .toggle input:checked + label{ border-color: var(--leaf); background: rgba(60,93,67,0.08); }
+  .toggle input:checked + label .art{ color: var(--leaf-dark); }
+  .toggle input:focus-visible + label{ box-shadow: 0 0 0 3px rgba(60,93,67,0.25); }
+  form{ display:flex; flex-direction:column; gap:16px; }
+  .input-wrap{ position:relative; }
+  input[type="text"]{
+    width:100%; font-family: 'JetBrains Mono', monospace; font-size: clamp(30px, 9vw, 40px);
+    font-weight: 700; letter-spacing: 0.08em; text-align:center; padding: 18px 12px;
+    border-radius: 12px; border: 2px solid var(--plate-edge); background: var(--paper);
+    color: var(--leaf-dark); outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input[type="text"]::placeholder{ color: #b7ae95; font-weight: 500; }
+  input[type="text"]:focus{ border-color: var(--leaf); box-shadow: 0 0 0 4px rgba(60,93,67,0.15); }
+  input[type="text"].error{ border-color: var(--error); }
+  button{
+    font-family: 'Inter', sans-serif; font-size: 17px; font-weight: 600; letter-spacing: 0.01em;
+    padding: 16px; border-radius: 12px; border: none; background: var(--leaf); color: var(--paper);
+    cursor:pointer; transition: background 0.15s ease, transform 0.05s ease;
+  }
+  button:hover{ background: var(--leaf-dark); }
+  button:active{ transform: translateY(1px); }
+  .msg{ min-height: 18px; font-size: 13px; color: var(--error); font-weight: 500; }
+  .hint{ margin-top: 22px; font-size: 12.5px; color: #8a8878; }
+  @media (prefers-reduced-motion: reduce){ *{ transition: none !important; } }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="eyebrow">Zeitlupe Baumbestand</div>
+    <h1>Welcher Baum ist das?</h1>
+    <p class="sub">Trage die Nummer von der Plakette oder dem QR-Code-Schild ein.</p>
+    <div class="plate">
+      <div class="plate-label">Art der Markierung</div>
+      <div class="toggle" role="radiogroup" aria-label="Art der Markierung">
+        <input type="radio" name="art" id="art-p" value="p" checked>
+        <label for="art-p">
+          <span class="art">Plakette</span>
+          <span class="beschreibung">graviert, ohne QR-Code</span>
+        </label>
+        <input type="radio" name="art" id="art-q" value="q">
+        <label for="art-q">
+          <span class="art">QR-Code</span>
+          <span class="beschreibung">Schild mit Code</span>
+        </label>
+      </div>
+
+      <div class="plate-label">Baumnummer</div>
+      <form id="lookupForm" autocomplete="off">
+        <div class="input-wrap">
+          <input
+            type="text"
+            id="baumnummer"
+            name="baumnummer"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            placeholder="0123"
+            maxlength="4"
+            aria-label="Baumnummer eingeben"
+          >
+        </div>
+        <div class="msg" id="msg" role="alert"></div>
+        <button type="submit">Baum anzeigen</button>
+      </form>
+    </div>
+
+    <p class="hint">Nummer zwischen 0001 und 8000, steht auf der Plakette oder dem QR-Code-Schild.</p>
+  </main>
+
+<script>
+  const BASE_URL = "https://baumnr.de/";
+  const SLUG_DIGITS = 4;
+
+  const form = document.getElementById('lookupForm');
+  const input = document.getElementById('baumnummer');
+  const msg = document.getElementById('msg');
+  const radios = document.querySelectorAll('input[name="art"]');
+
+  radios.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      input.value = '';
+      clearError();
+      input.focus();
+    });
+  });
+
+  function showError(text){
+    msg.textContent = text;
+    input.classList.add('error');
+  }
+
+  function clearError(){
+    msg.textContent = '';
+    input.classList.remove('error');
+  }
+
+  input.addEventListener('input', () => {
+    input.value = input.value.replace(/[^0-9]/g, '');
+    clearError();
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = input.value.trim();
+
+    if(!raw){
+      showError('Bitte eine Baumnummer eingeben.');
+      input.focus();
+      return;
+    }
+
+    const praefix = document.querySelector('input[name="art"]:checked').value;
+    const padded = raw.padStart(SLUG_DIGITS, '0');
+    window.location.href = BASE_URL + praefix + padded + '/';
+  });
+
+  input.focus();
+</script>
+</body>
+</html>
